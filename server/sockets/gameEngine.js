@@ -14,25 +14,34 @@ module.exports = (io) => {
     // Register Chat module with shared room store
     registerChatHandler(io, socket, rooms);
 
-    emitPublicRoomsList(socket); // 1. Instantly send current public rooms to newly connected player
-    socket.on('get_public_rooms', () => emitPublicRoomsList(socket));
+    emitRoomsList(socket); // Send all discoverable rooms to newly connected players
+    socket.on('get_public_rooms', () => emitRoomsList(socket));
 
     // --- CREATE ROOM ---
-    socket.on('create_room', ({ roomId, isPrivate, password, maxPlayers = 4, user }) => {
-      const formattedRoomId = roomId.toUpperCase().trim();
+    socket.on('create_room', ({ roomId, isPrivate, password, maxPlayers = 4, user } = {}) => {
+      if (!roomId || !String(roomId).trim()) {
+        return socket.emit('error_message', 'Room code is required.');
+      }
+      const formattedRoomId = String(roomId).toUpperCase().trim();
+
+      // Without this check a second "create" with the same code silently replaces the
+      // first room (and its players) in the map.
+      if (rooms.has(formattedRoomId)) {
+        return socket.emit('error_message', `Room code "${formattedRoomId}" is already taken.`);
+      }
 
       const room = {
         id: formattedRoomId,
         isPrivate: !!isPrivate,
         password: password || null,
-        maxPlayers: Number(maxPlayers),
+        maxPlayers: maxPlayers ? Number(maxPlayers) : Infinity, // Infinity allows unlimited players
         host: socket.id,
         hostName: user?.username || 'Player 1',
         players: [],
         deck: [],
         discardPile: [],
         currentTurn: 0,
-        direction: 1, // 1 = Clockwise, -1 = Counter-Clockwise
+        direction: 1,
         currentColor: null,
         gameState: 'LOBBY',
         messages: []
@@ -51,7 +60,7 @@ module.exports = (io) => {
       });
 
       io.to(formattedRoomId).emit('room_updated', sanitizeRoom(room));
-      emitPublicRoomsList(io);
+      emitRoomsList(io);
     });
 
     // --- JOIN ROOM ---
@@ -63,9 +72,12 @@ module.exports = (io) => {
       if (room.isPrivate && room.password !== password) {
         return socket.emit('error_message', 'Incorrect room password.');
       }
-      if (room.players.length >= room.maxPlayers) {
+      if (room.maxPlayers !== Infinity && room.players.length >= room.maxPlayers) {
         return socket.emit('error_message', 'Room is full.');
       }
+      // if (room.players.length >= room.maxPlayers) {
+      //   return socket.emit('error_message', 'Room is full.');
+      // }
       if (room.gameState !== 'LOBBY') {
         return socket.emit('error_message', 'Game is already in progress.');
       }
@@ -85,7 +97,7 @@ module.exports = (io) => {
       }
 
       io.to(formattedRoomId).emit('room_updated', sanitizeRoom(room));
-      emitPublicRoomsList(io);
+      emitRoomsList(io);
     });
 
     // --- START GAME ---
@@ -93,7 +105,8 @@ module.exports = (io) => {
       const room = rooms.get(roomId);
       if (!room || room.host !== socket.id) return;
 
-      room.deck = createDeck();
+      // Dynamically scale deck size to current player count
+      room.deck = createDeck(room.players.length);
       room.discardPile = [];
       room.gameState = 'PLAYING';
       room.direction = 1;
@@ -105,7 +118,7 @@ module.exports = (io) => {
         player.saidUno = false;
       });
 
-      // Set valid starting top card
+      // Set initial top card
       let firstCard = room.deck.pop();
       while (firstCard.value === 'wild_draw4') {
         room.deck.unshift(firstCard);
@@ -116,7 +129,7 @@ module.exports = (io) => {
       room.currentColor = firstCard.color === 'wild' ? 'red' : firstCard.color;
 
       io.to(roomId).emit('game_started', sanitizeRoom(room));
-      emitPublicRoomsList(io);
+      emitRoomsList(io);
     });
 
     // --- PLAY CARD ---
@@ -225,7 +238,7 @@ module.exports = (io) => {
             if (room.currentTurn >= room.players.length) room.currentTurn = 0;
             io.to(roomId).emit('room_updated', sanitizeRoom(room));
           }
-          emitPublicRoomsList(io);
+          emitRoomsList(io);
         }
       });
     });
@@ -268,19 +281,19 @@ function sanitizeRoom(room) {
   };
 }
 
-function emitPublicRoomsList(target) {
-  const publicRooms = [];
+function emitRoomsList(target) {
+  // Include private rooms in discovery results. Their passwords are never sent
+  // to clients; join_room still validates the password on the server.
+  const availableRooms = [];
   rooms.forEach((room) => {
-    if (!room.isPrivate) {
-      publicRooms.push({
-        id: room.id,
-        hostName: room.hostName,
-        isPrivate: room.isPrivate,
-        playerCount: room.players.length,
-        maxPlayers: room.maxPlayers,
-        gameState: room.gameState
-      });
-    }
+    availableRooms.push({
+      id: room.id,
+      hostName: room.hostName,
+      isPrivate: room.isPrivate,
+      playerCount: room.players.length,
+      maxPlayers: room.maxPlayers,
+      gameState: room.gameState
+    });
   });
-  target.emit('public_rooms_list', publicRooms);
+  target.emit('public_rooms_list', availableRooms);
 }

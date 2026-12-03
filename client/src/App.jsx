@@ -11,7 +11,7 @@ import { Play, User, Sparkles } from 'lucide-react';
 
 export default function App() {
   const { user, loginAsGuest, updateUser } = useAuth();
-  const { socket, isConnected } = useSocket();
+  const { socket, isConnected, connInfo } = useSocket();
 
   const [guestName, setGuestName] = useState('');
   const [activeRoom, setActiveRoom] = useState(null);
@@ -87,6 +87,10 @@ export default function App() {
     socket.on('error_message', (msg) => {
       alert(msg);
     });
+
+    // The server pushes the room list once on connect, which can arrive before these
+    // listeners exist. Ask again now; socket.io buffers the emit until connected.
+    socket.emit('get_public_rooms');
 
     return () => {
       socket.off('public_rooms_list');
@@ -242,6 +246,12 @@ export default function App() {
                 <p className="text-xs text-slate-400">Custom Cloudinary avatar uploaded directly to Object Storage.</p>
               </div>
             </div>
+
+            {/* Temporary diagnostics: remove once remote players can see rooms */}
+            <p className="text-xs text-slate-400 font-mono">
+              Server: {isConnected ? `connected (${connInfo.transport})` : `NOT connected${connInfo.error ? ` - ${connInfo.error}` : ''}`}
+              {' | '}rooms received: {publicRooms.length}
+            </p>
 
             <Lobby
               rooms={publicRooms}

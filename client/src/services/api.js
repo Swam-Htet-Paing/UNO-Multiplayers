@@ -1,10 +1,8 @@
 import axios from 'axios';
-
-// Dynamically determine backend URL (Vite environment or local fallback)
-const BASE_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:5000';
+import { SERVER_URL } from '../config';
 
 const api = axios.create({
-  baseURL: `${BASE_URL}/api`,
+  baseURL: `${SERVER_URL}/api`,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -60,10 +58,9 @@ export const uploadAvatar = async (userId, file) => {
   formData.append('avatar', file);
   formData.append('userId', userId);
 
+  // Do NOT set Content-Type by hand: the browser must add the multipart boundary itself.
   const response = await api.post('/upload/avatar', formData, {
-    headers: {
-      'Content-Type': 'multipart/form-data',
-    },
+    headers: { 'Content-Type': undefined },
   });
   return response.data; // Returns { success: true, avatarUrl: "..." }
 };

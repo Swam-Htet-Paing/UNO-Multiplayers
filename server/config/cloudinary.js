@@ -9,4 +9,10 @@ cloudinary.config({
   secure: true,
 });
 
+const missing = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET']
+  .filter((key) => !process.env[key]);
+if (missing.length) {
+  console.warn(`⚠️  Cloudinary is not configured - avatar uploads will fail. Missing in server/.env: ${missing.join(', ')}`);
+}
+
 module.exports = cloudinary;

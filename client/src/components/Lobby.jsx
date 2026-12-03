@@ -37,7 +37,7 @@ export default function Lobby({ rooms = [], onCreateRoom, onJoinRoom, onRefreshR
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 rounded-2xl border border-slate-800 shadow-xl">
         <div>
           <h2 className="text-2xl font-black text-white tracking-wide">Multiplayer Lobby</h2>
-          <p className="text-slate-400 text-sm mt-1">Create a private custom match or join an open room.</p>
+          <p className="text-slate-400 text-sm mt-1">Create a room or join an available public or private room.</p>
         </div>
         <div className="flex items-center space-x-3 w-full sm:w-auto">
           <button
@@ -69,7 +69,7 @@ export default function Lobby({ rooms = [], onCreateRoom, onJoinRoom, onRefreshR
         {rooms.length === 0 ? (
           <div className="text-center py-16 bg-slate-900/50 rounded-2xl border border-dashed border-slate-800">
             <Users className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-            <p className="text-slate-400 font-semibold">No active public rooms right now.</p>
+            <p className="text-slate-400 font-semibold">No active rooms right now.</p>
             <p className="text-xs text-slate-500 mt-1">Be the first player to start a new match!</p>
           </div>
         ) : (
@@ -174,9 +174,10 @@ export default function Lobby({ rooms = [], onCreateRoom, onJoinRoom, onRefreshR
                   onChange={(e) => setMaxPlayers(e.target.value)}
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-indigo-500"
                 >
-                  <option value={2}>2 Players (1v1 Quick Duel)</option>
-                  <option value={3}>3 Players</option>
-                  <option value={4}>4 Players (Standard UNO)</option>
+                  <option value="4">4 Players</option>
+                  <option value="8">8 Players</option>
+                  <option value="16">16 Players</option>
+                  <option value="999">Unlimited (Unlimited Deck)</option>
                 </select>
               </div>
 

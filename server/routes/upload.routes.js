@@ -4,7 +4,21 @@ const upload = require('../middleware/upload');
 const User = require('../models/User');
 
 // POST /api/upload/avatar
-router.post('/avatar', upload.single('avatar'), async (req, res) => {
+// Run multer by hand so Cloudinary/multer failures (bad credentials, file too big,
+// unsupported format) come back as a readable JSON message instead of Express's
+// generic "Internal Server Error".
+const handleUpload = (req, res, next) => {
+  upload.single('avatar')(req, res, (err) => {
+    if (!err) return next();
+    console.error('Avatar upload error:', err);
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ success: false, message: 'Image must be smaller than 5 MB.' });
+    }
+    return res.status(500).json({ success: false, message: err.message || 'Upload failed.' });
+  });
+};
+
+router.post('/avatar', handleUpload, async (req, res) => {
   try {
     const { userId } = req.body;
 
@@ -14,7 +28,7 @@ router.post('/avatar', upload.single('avatar'), async (req, res) => {
 
     const avatarUrl = req.file.path; // Cloudinary secure URL
 
-    if (userId && !userId.startsWith('guest_')) {
+    if (userId && !String(userId).startsWith('guest_')) {
       await User.findByIdAndUpdate(userId, { avatarUrl });
     }
 

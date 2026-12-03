@@ -1,15 +1,16 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext';
+import { SERVER_URL } from '../config';
 
 const SocketContext = createContext();
 
 export function SocketProvider({ children }) {
   const [socket, setSocket] = useState(null);
   const [isConnected, setIsConnected] = useState(false);
+  // Diagnostics shown in the lobby: which transport is in use and the last connection error
+  const [connInfo, setConnInfo] = useState({ transport: null, error: null });
   const { user, token } = useAuth();
-
-  const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:5000';
 
   useEffect(() => {
     // Only establish socket connection if user exists (guest or authenticated)
@@ -23,7 +24,8 @@ export function SocketProvider({ children }) {
     }
 
     // Initialize Socket.io Connection
-    const newSocket = io(SERVER_URL, {
+    // SERVER_URL is '' by default -> undefined -> socket.io connects to the page's own origin
+    const newSocket = io(SERVER_URL || undefined, {
       autoConnect: true,
       reconnection: true,
       reconnectionAttempts: 5,
@@ -38,6 +40,8 @@ export function SocketProvider({ children }) {
     newSocket.on('connect', () => {
       console.log('⚡ Socket Connected:', newSocket.id);
       setIsConnected(true);
+      setConnInfo({ transport: newSocket.io.engine.transport.name, error: null });
+      newSocket.io.engine.on('upgrade', (t) => setConnInfo((c) => ({ ...c, transport: t.name })));
     });
 
     newSocket.on('disconnect', (reason) => {
@@ -47,6 +51,7 @@ export function SocketProvider({ children }) {
 
     newSocket.on('connect_error', (err) => {
       console.error('Socket Connection Error:', err.message);
+      setConnInfo((c) => ({ ...c, error: err.message }));
     });
 
     setSocket(newSocket);
@@ -58,7 +63,7 @@ export function SocketProvider({ children }) {
   }, [user?._id, token]);
 
   return (
-    <SocketContext.Provider value={{ socket, isConnected }}>
+    <SocketContext.Provider value={{ socket, isConnected, connInfo }}>
       {children}
     </SocketContext.Provider>
   );

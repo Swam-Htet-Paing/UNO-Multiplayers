@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Upload, Camera, CheckCircle, AlertCircle } from 'lucide-react';
 import axios from 'axios';
+import { SERVER_URL } from '../config';
 
 export default function AvatarUploader({ userId, currentAvatarUrl, onAvatarUpdated }) {
   const [uploading, setUploading] = useState(false);
@@ -19,16 +20,19 @@ export default function AvatarUploader({ userId, currentAvatarUrl, onAvatarUpdat
     formData.append('userId', userId);
 
     try {
-      const serverUrl = import.meta.env.VITE_SERVER_URL || 'http://localhost:5000';
-      const res = await axios.post(`${serverUrl}/api/upload/avatar`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
+      // No manual Content-Type: the browser sets multipart/form-data + boundary
+      const res = await axios.post(`${SERVER_URL}/api/upload/avatar`, formData);
 
       if (res.data?.avatarUrl) {
         onAvatarUpdated(res.data.avatarUrl);
       }
     } catch (err) {
-      alert('Avatar upload failed. Please try again.');
+      console.error('Avatar upload failed:', err);
+      const reason =
+        err.response?.data?.message || // message sent by our Express route
+        err.message;                   // e.g. "Network Error" = backend unreachable
+      alert(`Avatar upload failed: ${reason}`);
+      setPreview(currentAvatarUrl);    // roll back the optimistic preview
     } finally {
       setUploading(false);
     }

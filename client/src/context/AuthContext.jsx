@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import axios from 'axios';
+import { SERVER_URL } from '../config';
 
 const AuthContext = createContext();
 
@@ -7,8 +8,6 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(localStorage.getItem('uno_token') || null);
   const [loading, setLoading] = useState(true);
-
-  const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:5000';
 
   // Axios instance with Auth headers
   const authApi = axios.create({
