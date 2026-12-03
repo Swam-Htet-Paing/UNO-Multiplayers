@@ -42,6 +42,13 @@ jobs:
           echo "Image size: $((SIZE/1024/1024)) MB"
           test "$SIZE" -lt $((150*1024*1024))
 
+  deploy-frontend:
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Cloudflare deploy
+        run: curl -fsS -X POST "${{ secrets.CLOUDFLARE_DEPLOY_HOOK_URL }}"
+
   deploy-backend:
     needs: build-test
     runs-on: ubuntu-latest
