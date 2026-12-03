@@ -46,7 +46,7 @@ export default function GameBoard({
               >
                 <div className="relative">
                   <img
-                    src={opponent.avatarUrl || 'https://res.cloudinary.com/demo/image/upload/v1/default_avatar.png'}
+                    src={opponent.avatarUrl || import.meta.env.VITE_DEFAULT_AVATAR_URL || ''}
                     alt={opponent.username}
                     className="w-10 h-10 rounded-full object-cover border-2 border-slate-700"
                   />

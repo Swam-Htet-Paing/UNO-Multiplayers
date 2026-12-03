@@ -1,40 +1,15 @@
-const mongoose = require('mongoose');
+const { pool } = require('../config/db');
 
-const RoomSchema = new mongoose.Schema(
-  {
-    roomId: {
-      type: String,
-      required: true,
-      unique: true,
-      uppercase: true,
-      trim: true,
-    },
-    host: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-      required: true,
-    },
-    isPrivate: {
-      type: Boolean,
-      default: false,
-    },
-    password: {
-      type: String,
-      default: null,
-    },
-    maxPlayers: {
-      type: Number,
-      default: 4,
-      min: 2,
-      max: 4,
-    },
-    gameState: {
-      type: String,
-      enum: ['LOBBY', 'PLAYING', 'FINISHED'],
-      default: 'LOBBY',
-    },
-  },
-  { timestamps: true }
-);
+async function logRoomEvent({ roomId, hostUserId = null, isPrivate = false, maxPlayers = 4, gameState = 'LOBBY' }) {
+  await pool.query(
+    `INSERT INTO game_history (room_id, winner_id, total_turns, duration_seconds)
+     VALUES ($1, NULL, 0, 0)`,
+    [roomId]
+  );
+  return { roomId, hostUserId, isPrivate, maxPlayers, gameState };
+}
 
-module.exports = mongoose.model('Room', RoomSchema);
+module.exports = {
+  pool,
+  logRoomEvent,
+};

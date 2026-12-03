@@ -2,10 +2,25 @@ const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const User = require('../models/User');
+const {
+  findByEmailOrUsername,
+  findByEmail,
+  findByIdSafe,
+  createUser,
+} = require('../models/User');
 const verifyToken = require('../middleware/auth');
 
-// POST /api/auth/register
+const signToken = (user) => {
+  if (!process.env.JWT_SECRET) {
+    throw new Error('JWT_SECRET is not configured.');
+  }
+  return jwt.sign(
+    { id: user.id, username: user.username },
+    process.env.JWT_SECRET,
+    { expiresIn: '7d' }
+  );
+};
+
 router.post('/register', async (req, res) => {
   try {
     const { username, email, password } = req.body;
@@ -14,85 +29,70 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ success: false, message: 'All fields are required.' });
     }
 
-    const existingUser = await User.findOne({ $or: [{ email }, { username }] });
+    const existingUser = await findByEmailOrUsername(email, username);
     if (existingUser) {
       return res.status(400).json({ success: false, message: 'Username or Email already exists.' });
     }
 
     const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
+    const passwordHash = await bcrypt.hash(password, salt);
 
-    const user = await User.create({
-      username,
-      email,
-      password: hashedPassword
-    });
-
-    const token = jwt.sign(
-      { id: user._id, username: user.username },
-      process.env.JWT_SECRET || 'fallback_secret',
-      { expiresIn: '7d' }
-    );
+    const user = await createUser({ username, email, passwordHash });
+    const token = signToken(user);
 
     res.status(201).json({
       success: true,
       token,
-      user: {
-        _id: user._id,
-        username: user.username,
-        email: user.email,
-        avatarUrl: user.avatarUrl,
-        stats: user.stats
-      }
+      user,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
 });
 
-// POST /api/auth/login
 router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    const user = await User.findOne({ email });
-    if (!user) {
+    const row = await findByEmail(email);
+    if (!row) {
       return res.status(400).json({ success: false, message: 'Invalid credentials.' });
     }
 
-    const isMatch = await bcrypt.compare(password, user.password);
+    const isMatch = await bcrypt.compare(password, row.password_hash);
     if (!isMatch) {
       return res.status(400).json({ success: false, message: 'Invalid credentials.' });
     }
 
-    const token = jwt.sign(
-      { id: user._id, username: user.username },
-      process.env.JWT_SECRET || 'fallback_secret',
-      { expiresIn: '7d' }
-    );
+    const user = {
+      _id: row.id,
+      id: row.id,
+      username: row.username,
+      email: row.email,
+      avatarUrl: row.avatar_url,
+      stats: {
+        gamesPlayed: row.games_played ?? 0,
+        wins: row.wins ?? 0,
+        unoCalls: row.uno_calls ?? 0,
+      },
+    };
+
+    const token = signToken(user);
 
     res.json({
       success: true,
       token,
-      user: {
-        _id: user._id,
-        username: user.username,
-        email: user.email,
-        avatarUrl: user.avatarUrl,
-        stats: user.stats
-      }
+      user,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
 });
 
-// GET /api/auth/me
 router.get('/me', verifyToken, async (req, res) => {
   try {
-    const user = await User.findById(req.user.id).select('-password');
+    const user = await findByIdSafe(req.user.id);
     if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
-
     res.json({ success: true, user });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

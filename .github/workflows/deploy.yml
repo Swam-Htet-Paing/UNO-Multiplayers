@@ -1,0 +1,50 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build-test:
+    needs: secrets-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Client build
+        working-directory: client
+        run: |
+          npm ci
+          npm run lint --if-present
+          npm run build
+
+      - name: Server install
+        working-directory: server
+        run: npm ci
+
+      - name: Build image and enforce 150 MB limit
+        run: |
+          docker build -t uno-api .
+          SIZE=$(docker image inspect uno-api --format '{{.Size}}')
+          echo "Image size: $((SIZE/1024/1024)) MB"
+          test "$SIZE" -lt $((150*1024*1024))
+
+  deploy-backend:
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy
+        run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"

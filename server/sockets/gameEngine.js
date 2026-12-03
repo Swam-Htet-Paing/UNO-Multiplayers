@@ -1,31 +1,26 @@
 const { createDeck, shuffle } = require('../utils/deck');
-const GameHistory = require('../models/GameHistory');
-const User = require('../models/User');
+const { createGameHistory } = require('../models/GameHistory');
+const { recordWin, getDefaultAvatarUrl } = require('../models/User');
 
-// Active rooms in-memory state map
 const rooms = new Map();
 
 module.exports = (io) => {
   const registerChatHandler = require('./chatHandler');
 
   io.on('connection', (socket) => {
-    console.log(`⚡ Client connected: ${socket.id}`);
-
-    // Register Chat module with shared room store
+    console.log(`Client connected: ${socket.id}`);
     registerChatHandler(io, socket, rooms);
 
-    emitRoomsList(socket); // Send all discoverable rooms to newly connected players
+    emitRoomsList(socket);
     socket.on('get_public_rooms', () => emitRoomsList(socket));
 
-    // --- CREATE ROOM ---
     socket.on('create_room', ({ roomId, isPrivate, password, maxPlayers = 4, user } = {}) => {
       if (!roomId || !String(roomId).trim()) {
         return socket.emit('error_message', 'Room code is required.');
       }
+
       const formattedRoomId = String(roomId).toUpperCase().trim();
 
-      // Without this check a second "create" with the same code silently replaces the
-      // first room (and its players) in the map.
       if (rooms.has(formattedRoomId)) {
         return socket.emit('error_message', `Room code "${formattedRoomId}" is already taken.`);
       }
@@ -34,7 +29,7 @@ module.exports = (io) => {
         id: formattedRoomId,
         isPrivate: !!isPrivate,
         password: password || null,
-        maxPlayers: maxPlayers ? Number(maxPlayers) : Infinity, // Infinity allows unlimited players
+        maxPlayers: maxPlayers ? Number(maxPlayers) : Infinity,
         host: socket.id,
         hostName: user?.username || 'Player 1',
         players: [],
@@ -44,7 +39,7 @@ module.exports = (io) => {
         direction: 1,
         currentColor: null,
         gameState: 'LOBBY',
-        messages: []
+        messages: [],
       };
 
       rooms.set(formattedRoomId, room);
@@ -54,18 +49,17 @@ module.exports = (io) => {
         socketId: socket.id,
         userId: user?._id || `guest_${socket.id}`,
         username: user?.username || 'Host',
-        avatarUrl: user?.avatarUrl || 'https://res.cloudinary.com/demo/image/upload/v1/default_avatar.png',
+        avatarUrl: user?.avatarUrl || getDefaultAvatarUrl(),
         hand: [],
-        saidUno: false
+        saidUno: false,
       });
 
       io.to(formattedRoomId).emit('room_updated', sanitizeRoom(room));
       emitRoomsList(io);
     });
 
-    // --- JOIN ROOM ---
     socket.on('join_room', ({ roomId, password, user }) => {
-      const formattedRoomId = roomId.toUpperCase().trim();
+      const formattedRoomId = String(roomId || '').toUpperCase().trim();
       const room = rooms.get(formattedRoomId);
 
       if (!room) return socket.emit('error_message', 'Room not found.');
@@ -75,9 +69,6 @@ module.exports = (io) => {
       if (room.maxPlayers !== Infinity && room.players.length >= room.maxPlayers) {
         return socket.emit('error_message', 'Room is full.');
       }
-      // if (room.players.length >= room.maxPlayers) {
-      //   return socket.emit('error_message', 'Room is full.');
-      // }
       if (room.gameState !== 'LOBBY') {
         return socket.emit('error_message', 'Game is already in progress.');
       }
@@ -90,9 +81,9 @@ module.exports = (io) => {
           socketId: socket.id,
           userId: user?._id || `guest_${socket.id}`,
           username: user?.username || `Player ${room.players.length + 1}`,
-          avatarUrl: user?.avatarUrl || 'https://res.cloudinary.com/demo/image/upload/v1/default_avatar.png',
+          avatarUrl: user?.avatarUrl || getDefaultAvatarUrl(),
           hand: [],
-          saidUno: false
+          saidUno: false,
         });
       }
 
@@ -100,25 +91,21 @@ module.exports = (io) => {
       emitRoomsList(io);
     });
 
-    // --- START GAME ---
     socket.on('start_game', ({ roomId }) => {
       const room = rooms.get(roomId);
       if (!room || room.host !== socket.id) return;
 
-      // Dynamically scale deck size to current player count
       room.deck = createDeck(room.players.length);
       room.discardPile = [];
       room.gameState = 'PLAYING';
       room.direction = 1;
       room.currentTurn = 0;
 
-      // Deal 7 cards per player
       room.players.forEach((player) => {
         player.hand = room.deck.splice(0, 7);
         player.saidUno = false;
       });
 
-      // Set initial top card
       let firstCard = room.deck.pop();
       while (firstCard.value === 'wild_draw4') {
         room.deck.unshift(firstCard);
@@ -127,16 +114,13 @@ module.exports = (io) => {
 
       room.discardPile.push(firstCard);
       room.currentColor = firstCard.color === 'wild' ? 'red' : firstCard.color;
-
       io.to(roomId).emit('game_started', sanitizeRoom(room));
       emitRoomsList(io);
     });
 
-    // --- PLAY CARD ---
     socket.on('play_card', ({ roomId, card, chosenColor }) => {
       const room = rooms.get(roomId);
       if (!room || room.gameState !== 'PLAYING') return;
-
       const playerIndex = room.players.findIndex((p) => p.socketId === socket.id);
       if (playerIndex !== room.currentTurn) {
         return socket.emit('error_message', "It's not your turn!");
@@ -145,40 +129,42 @@ module.exports = (io) => {
       const player = room.players[playerIndex];
       const topCard = room.discardPile[room.discardPile.length - 1];
 
-      // Validate move
       const isValid =
         card.color === 'wild' ||
         card.color === room.currentColor ||
         card.value === topCard.value;
-
       if (!isValid) return socket.emit('error_message', 'Illegal move!');
 
-      // Remove played card from hand and place on top of discard pile
       player.hand = player.hand.filter((c) => c.id !== card.id);
       room.discardPile.push(card);
       room.currentColor = card.color === 'wild' ? chosenColor : card.color;
 
-      // Reset UNO status if player has more than 1 card
       if (player.hand.length !== 1) player.saidUno = false;
 
-      // Win Condition Check
       if (player.hand.length === 0) {
         room.gameState = 'FINISHED';
         io.to(roomId).emit('game_over', { winner: player });
 
-        // Record Match in MongoDB if valid IDs exist
-        if (!player.userId.startsWith('guest_')) {
-          User.findByIdAndUpdate(player.userId, { $inc: { 'stats.wins': 1, 'stats.gamesPlayed': 1 } }).catch(() => {});
-          GameHistory.create({
+        const numericWinnerId = Number(player.userId);
+        if (player.userId && !String(player.userId).startsWith('guest_') && Number.isInteger(numericWinnerId) && numericWinnerId > 0) {
+          recordWin(numericWinnerId).catch(() => {});
+          createGameHistory({
             roomId,
-            winner: player.userId,
-            players: room.players.map((p, idx) => ({ user: p.userId, username: p.username, rank: p.socketId === socket.id ? 1 : idx + 2, cardsRemaining: p.hand.length }))
+            winnerId: numericWinnerId,
+            players: room.players.map((p, idx) => {
+              const numId = Number(p.userId);
+              return {
+                userId: p.userId && !String(p.userId).startsWith('guest_') && Number.isInteger(numId) ? numId : null,
+                username: p.username,
+                rank: p.socketId === socket.id ? 1 : idx + 2,
+                cardsRemaining: p.hand.length,
+              };
+            }),
           }).catch(() => {});
         }
         return;
       }
 
-      // Action Cards Logic
       let step = 1;
       if (card.value === 'skip') step = 2;
       if (card.value === 'reverse') {
@@ -200,20 +186,17 @@ module.exports = (io) => {
       io.to(roomId).emit('game_state_update', sanitizeRoom(room));
     });
 
-    // --- DRAW CARD ---
     socket.on('draw_card', ({ roomId }) => {
       const room = rooms.get(roomId);
       if (!room || room.gameState !== 'PLAYING') return;
 
       const player = room.players[room.currentTurn];
       if (player.socketId !== socket.id) return;
-
       drawCardsForPlayer(room, player, 1);
       room.currentTurn = getNextIndex(room, 1);
       io.to(roomId).emit('game_state_update', sanitizeRoom(room));
     });
 
-    // --- CALL UNO ---
     socket.on('call_uno', ({ roomId }) => {
       const room = rooms.get(roomId);
       if (!room) return;
@@ -225,7 +208,6 @@ module.exports = (io) => {
       }
     });
 
-    // --- DISCONNECT ---
     socket.on('disconnect', () => {
       rooms.forEach((room, roomId) => {
         const idx = room.players.findIndex((p) => p.socketId === socket.id);
@@ -245,7 +227,6 @@ module.exports = (io) => {
   });
 };
 
-/* Helper Functions */
 function getNextIndex(room, step = 1) {
   const total = room.players.length;
   return (room.currentTurn + step * room.direction + total * 100) % total;
@@ -277,13 +258,11 @@ function sanitizeRoom(room) {
     direction: room.direction,
     currentColor: room.currentColor,
     gameState: room.gameState,
-    messages: room.messages
+    messages: room.messages,
   };
 }
 
 function emitRoomsList(target) {
-  // Include private rooms in discovery results. Their passwords are never sent
-  // to clients; join_room still validates the password on the server.
   const availableRooms = [];
   rooms.forEach((room) => {
     availableRooms.push({
@@ -292,7 +271,7 @@ function emitRoomsList(target) {
       isPrivate: room.isPrivate,
       playerCount: room.players.length,
       maxPlayers: room.maxPlayers,
-      gameState: room.gameState
+      gameState: room.gameState,
     });
   });
   target.emit('public_rooms_list', availableRooms);

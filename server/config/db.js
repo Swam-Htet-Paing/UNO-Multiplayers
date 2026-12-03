@@ -1,17 +1,27 @@
-const mongoose = require('mongoose');
+const { Pool } = require('pg');
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: {
+    rejectUnauthorized: false,
+  },
+  max: 5,
+  connectionTimeoutMillis: 10000,
+});
 
 const connectDB = async () => {
-  try {
-    const conn = await mongoose.connect(process.env.MONGO_URI, {
-      // Mongoose 6+ defaults are optimal, no deprecated flags needed
-    });
+  if (!process.env.DATABASE_URL) {
+    console.error('DATABASE_URL is missing.');
+    process.exit(1);
+  }
 
-    console.log(`🍃 MongoDB Atlas Connected: ${conn.connection.host}`);
+  try {
+    await pool.query('SELECT 1');
+    console.log('Neon PostgreSQL connected.');
   } catch (error) {
-    console.error(`❌ MongoDB Connection Error: ${error.message}`);
-    // Exit process with failure code if unable to reach database
+    console.error(`Neon connection error: ${error.message}`);
     process.exit(1);
   }
 };
 
-module.exports = connectDB;
+module.exports = { pool, connectDB };

@@ -49,7 +49,7 @@ export default function Navbar({ user, room, soundEnabled, onToggleSound, onLeav
           {user && (
             <div className="flex items-center space-x-2 pl-2 border-l border-slate-800">
               <img
-                src={user.avatarUrl || 'https://res.cloudinary.com/demo/image/upload/v1/default_avatar.png'}
+                src={user.avatarUrl || import.meta.env.VITE_DEFAULT_AVATAR_URL || ''}
                 alt={user.username}
                 className="w-9 h-9 rounded-full object-cover ring-2 ring-indigo-500/50 shadow"
               />

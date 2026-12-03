@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
-import { Upload, Camera, CheckCircle, AlertCircle } from 'lucide-react';
+import { Camera } from 'lucide-react';
 import axios from 'axios';
 import { SERVER_URL } from '../config';
+
+const FALLBACK_AVATAR =
+  import.meta.env.VITE_DEFAULT_AVATAR_URL ||
+  `${import.meta.env.VITE_SUPABASE_URL || ''}/storage/v1/object/public/${
+    import.meta.env.VITE_SUPABASE_BUCKET || 'uno-avatars'
+  }/default_avatar.png`;
 
 export default function AvatarUploader({ userId, currentAvatarUrl, onAvatarUpdated }) {
   const [uploading, setUploading] = useState(false);
@@ -11,7 +17,6 @@ export default function AvatarUploader({ userId, currentAvatarUrl, onAvatarUpdat
     const file = e.target.files[0];
     if (!file) return;
 
-    // Show local preview immediately
     setPreview(URL.createObjectURL(file));
     setUploading(true);
 
@@ -20,19 +25,15 @@ export default function AvatarUploader({ userId, currentAvatarUrl, onAvatarUpdat
     formData.append('userId', userId);
 
     try {
-      // No manual Content-Type: the browser sets multipart/form-data + boundary
       const res = await axios.post(`${SERVER_URL}/api/upload/avatar`, formData);
-
       if (res.data?.avatarUrl) {
         onAvatarUpdated(res.data.avatarUrl);
       }
     } catch (err) {
       console.error('Avatar upload failed:', err);
-      const reason =
-        err.response?.data?.message || // message sent by our Express route
-        err.message;                   // e.g. "Network Error" = backend unreachable
+      const reason = err.response?.data?.message || err.message;
       alert(`Avatar upload failed: ${reason}`);
-      setPreview(currentAvatarUrl);    // roll back the optimistic preview
+      setPreview(currentAvatarUrl);
     } finally {
       setUploading(false);
     }
@@ -42,7 +43,7 @@ export default function AvatarUploader({ userId, currentAvatarUrl, onAvatarUpdat
     <div className="flex flex-col items-center space-y-3">
       <div className="relative group w-24 h-24">
         <img
-          src={preview || 'https://res.cloudinary.com/demo/image/upload/v1/default_avatar.png'}
+          src={preview || FALLBACK_AVATAR}
           alt="Avatar"
           className="w-24 h-24 rounded-full object-cover border-4 border-indigo-500/50 shadow-xl"
         />
@@ -52,7 +53,11 @@ export default function AvatarUploader({ userId, currentAvatarUrl, onAvatarUpdat
           <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
         </label>
       </div>
-      {uploading && <p className="text-xs text-indigo-400 font-bold animate-pulse">Uploading to Cloud Storage...</p>}
+      {uploading && (
+        <p className="text-xs text-indigo-400 font-bold animate-pulse">
+          Uploading to Supabase Storage...
+        </p>
+      )}
     </div>
   );
 }
