@@ -187,7 +187,7 @@ export default function App() {
         <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl space-y-6 text-center">
           <div className="flex justify-center mb-2">
             <img
-              src="../public/heroImg.png"
+              src="/HeroImg.png"
               alt="UNO"
               className="w-4/5 max-w-sm rounded-2xl object-cover"
             />
