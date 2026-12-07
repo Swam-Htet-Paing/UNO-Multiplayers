@@ -50,7 +50,7 @@ jobs: # Jobs executed by the workflow
         run: curl -fsS -X POST "${{ secrets.CLOUDFLARE_DEPLOY_HOOK_URL }}" # POST to hook URL, failing on HTTP/curl errors
 
   deploy-backend: # Trigger backend deployment after build-test succeeds
-  needs: build-test # Require build-test to pass first (runs in parallel with deploy-frontend)
+    needs: build-test # Require build-test to pass first (runs in parallel with deploy-frontend)
     runs-on: ubuntu-latest # Run job on Ubuntu runner
     steps: # Sequential steps for deploy-backend
       - name: Trigger Render deploy # Call Render deploy hook for backend service
