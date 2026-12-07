@@ -40,22 +40,24 @@ export default function AvatarUploader({ userId, currentAvatarUrl, onAvatarUpdat
   };
 
   return ( // Render avatar display and file picker overlay
-    <div className="flex flex-col items-center space-y-3"> // Vertical centered container
-      <div className="relative group w-24 h-24"> // Fixed 96x96px hover-group wrapper
+    // Vertical centered container
+    <div className="flex flex-col items-center space-y-3"> 
+      <div className="relative group w-24 h-24">
         <img // Display current or preview avatar image
           src={preview || FALLBACK_AVATAR} // Use preview or fallback URL
           alt="Avatar" // Accessible alt text
         className="w-24 h-24 rounded-full object-cover border-4 border-indigo-500/50 shadow-xl" // Circular cropped avatar styling
         />
-        <label className="absolute inset-0 rounded-full bg-black/60 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"> // Hover overlay acting as file trigger
-          <Camera className="w-6 h-6 text-white mb-1" /> // Camera icon inside hover overlay
-          <span className="text-[10px] font-bold text-white uppercase">Upload</span> // Label inside hover overlay
-          <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" /> // Hidden native image file input
+        <label className="absolute inset-0 rounded-full bg-black/60 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"> 
+          <Camera className="w-6 h-6 text-white mb-1" />
+          <span className="text-[10px] font-bold text-white uppercase">Upload</span>
+          <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
         </label>
       </div>
-      {uploading && ( // Conditionally render upload status message
-        <p className="text-xs text-indigo-400 font-bold animate-pulse"> // Pulsing status text styling
-          Uploading to Supabase Storage... // Inform user upload is in flight
+      {uploading && ( // Conditionally render upload status message // Pulsing status text styling
+      // Inform user upload is in flight
+        <p className="text-xs text-indigo-400 font-bold animate-pulse"> 
+          Uploading to Supabase Storage... 
         </p>
       )}
     </div>
