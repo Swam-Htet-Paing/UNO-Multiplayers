@@ -1,57 +1,57 @@
-name: deploy
+name: deploy # Workflow name shown in GitHub Actions
 
-on:
-  push:
-    branches: [main]
+on: # Trigger configuration for this workflow
+  push: # Run when commits are pushed
+    branches: [main] # Only trigger on pushes to the main branch
 
-jobs:
-  secrets-scan:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+jobs: # Jobs executed by the workflow
+  secrets-scan: # Scan full git history for leaked secrets first
+    runs-on: ubuntu-latest # Run job on a GitHub-hosted Ubuntu runner
+    steps: # Sequential steps for secrets-scan
+      - uses: actions/checkout@v4 # Check out repository code
+        with: # Checkout action inputs
+          fetch-depth: 0 # Fetch full commit history so gitleaks scans all commits
+      - uses: gitleaks/gitleaks-action@v2 # Run Gitleaks secret scanner
+        env: # Environment variables passed to step
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # Token for GitHub API / PR annotations
 
-  build-test:
-    needs: secrets-scan
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
+  build-test: # Build client, install server deps, and verify Docker image size
+    needs: secrets-scan # Wait until secrets-scan passes before starting
+    runs-on: ubuntu-latest # Run job on Ubuntu runner
+    steps: # Sequential steps for build-test
+      - uses: actions/checkout@v4 # Check out repository code at pushed commit
+      - uses: actions/setup-node@v4 # Install Node.js on the runner
+        with: # Node setup action inputs
+          node-version: 22 # Use Node.js v22 to match runtime
 
-      - name: Client build
-        working-directory: client
-        run: |
-          npm ci
-          npm run lint --if-present
-          npm run build
+      - name: Client build # Lint and build the frontend client
+        working-directory: client # Run commands inside the client directory
+        run: | # Multi-line shell script
+          npm ci # Clean-install exact client dependencies from lockfile
+          npm run lint --if-present # Run linter if a lint script is defined
+          npm run build # Build production client bundle
 
-      - name: Server install
-        working-directory: server
-        run: npm ci
+      - name: Server install # Install backend server dependencies
+        working-directory: server # Run commands inside the server directory
+        run: npm ci # Clean-install exact server dependencies from lockfile
 
-      - name: Build image and enforce 150 MB limit
-        run: |
-          docker build -t uno-api .
-          SIZE=$(docker image inspect uno-api --format '{{.Size}}')
-          echo "Image size: $((SIZE/1024/1024)) MB"
-          test "$SIZE" -lt $((150*1024*1024))
+      - name: Build image and enforce 150 MB limit # Build Docker image and check size cap
+        run: | # Multi-line shell script
+          docker build -t uno-api . # Build image tagged uno-api from repo root Dockerfile
+          SIZE=$(docker image inspect uno-api --format '{{.Size}}') # Read image size in bytes
+          echo "Image size: $((SIZE/1024/1024)) MB" # Print human-readable size in MB
+          test "$SIZE" -lt $((150*1024*1024)) # Fail build if image is 150 MB or larger
 
-  deploy-frontend:
-    needs: build-test
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger Cloudflare deploy
-        run: curl -fsS -X POST "${{ secrets.CLOUDFLARE_DEPLOY_HOOK_URL }}"
+  deploy-frontend: # Trigger frontend deployment after build-test succeeds
+    needs: build-test # Require build-test to pass first
+    runs-on: ubuntu-latest # Run job on Ubuntu runner
+    steps: # Sequential steps for deploy-frontend
+      - name: Trigger Cloudflare deploy # Call Cloudflare Pages/Workers deploy hook
+        run: curl -fsS -X POST "${{ secrets.CLOUDFLARE_DEPLOY_HOOK_URL }}" # POST to hook URL, failing on HTTP/curl errors
 
-  deploy-backend:
-    needs: build-test
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger Render deploy
-        run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
+  deploy-backend: # Trigger backend deployment after build-test succeeds
+  needs: build-test # Require build-test to pass first (runs in parallel with deploy-frontend)
+    runs-on: ubuntu-latest # Run job on Ubuntu runner
+    steps: # Sequential steps for deploy-backend
+      - name: Trigger Render deploy # Call Render deploy hook for backend service
+        run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}" # POST to hook URL, failing on HTTP/curl errors
