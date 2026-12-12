@@ -3,6 +3,7 @@ const http = require('http'); // Import Node HTTP module for binding Express and
 const { Server } = require('socket.io'); // Import Socket.IO Server class
 const cors = require('cors'); // Import CORS middleware for cross-origin requests
 const dotenv = require('dotenv'); // Import dotenv to load environment variables
+const { pool, connectDB } = require('./config/db');
 
 dotenv.config(); // Load variables from .env into process.env
 
@@ -51,8 +52,13 @@ app.use('/api/stats', statsRoutes); // Mount stats endpoints under /api/stats
 app.use('/api/upload', uploadRoutes); // Mount upload endpoints under /api/upload
 
 // change health -> healthz
-app.get('/healthz', (req, res) => { // Health-check endpoint for uptime and load balancers
-  res. status(200).json({ status: 'OK', message: 'UNO Server is healthy and running.' }); // Return healthy status payload
+app.get('/healthz', async (req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    res.status(200).json({ status: 'ok', database: 'connected' });
+  } catch (err) {
+    res.status(500).json({ status: 'error', database: 'disconnected' });
+  }
 });
 
 const io = new Server(server, { // Attach Socket.IO server to the HTTP server
