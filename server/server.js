@@ -50,6 +50,7 @@ app.use('/api/auth', authRoutes); // Mount auth endpoints under /api/auth
 app.use('/api/stats', statsRoutes); // Mount stats endpoints under /api/stats
 app.use('/api/upload', uploadRoutes); // Mount upload endpoints under /api/upload
 
+// change health -> healthz
 app.get('/healthz', (req, res) => { // Health-check endpoint for uptime and load balancers
   res. status(200).json({ status: 'OK', message: 'UNO Server is healthy and running.' }); // Return healthy status payload
 });
