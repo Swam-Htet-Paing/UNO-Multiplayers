@@ -12,3 +12,4 @@ server/.env
 # Build outputs
 client/dist/
 client/build/
+audit_milestone02.sh
