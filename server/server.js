@@ -7,7 +7,6 @@ const { pool, connectDB } = require('./config/db');
 
 dotenv.config(); // Load variables from .env into process.env
 
-const { connectDB } = require('./config/db'); // Import database connection helper
 const registerGameEngine = require('./sockets/gameEngine'); // Import real-time UNO game socket handler
 
 const authRoutes = require('./routes/auth.routes'); // Import authentication route handlers
