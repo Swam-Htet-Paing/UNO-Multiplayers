@@ -68,6 +68,43 @@ async function updateAvatar(userId, avatarUrl) {
   return formatUser(rows[0]);
 }
 
+async function findByUsernameForOtherUser(username, userId) {
+  const { rows } = await pool.query(
+    `SELECT id FROM users
+     WHERE LOWER(username) = LOWER($1) AND id <> $2
+     LIMIT 1`,
+    [username.trim(), userId]
+  );
+  return rows[0] || null;
+}
+
+async function updateUsername(userId, username) {
+  const { rows } = await pool.query(
+    `UPDATE users SET username = $1, updated_at = NOW()
+     WHERE id = $2
+     RETURNING id, username, email, avatar_url, games_played, wins, uno_calls`,
+    [username.trim(), userId]
+  );
+  return formatUser(rows[0]);
+}
+
+async function deleteUser(userId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('UPDATE game_players SET user_id = NULL WHERE user_id = $1', [userId]);
+    await client.query('UPDATE game_history SET winner_id = NULL WHERE winner_id = $1', [userId]);
+    const { rowCount } = await client.query('DELETE FROM users WHERE id = $1', [userId]);
+    await client.query('COMMIT');
+    return rowCount > 0;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function recordWin(userId) {
   await pool.query(
     `UPDATE users
@@ -105,6 +142,9 @@ module.exports = {
   findByIdSafe,
   createUser,
   updateAvatar,
+  findByUsernameForOtherUser,
+  updateUsername,
+  deleteUser,
   recordWin,
   getLeaderboard,
 };

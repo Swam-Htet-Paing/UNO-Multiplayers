@@ -60,14 +60,15 @@ export default function Navbar({ user, room, soundEnabled, onToggleSound, onLeav
             </div>
           )}
 
-          {/* Leave Room Button */}
-          {room && (
+          {/* Leave the room and clear this tab's session */}
+          {user && (
             <button
               onClick={onLeaveRoom}
               className="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white transition-all border border-rose-500/30 flex items-center space-x-1.5 text-xs font-bold"
+              title="Leave and clear this tab's session"
             >
               <LogOut className="w-4 h-4" />
-              <span className="hidden sm:inline">Leave</span>
+              <span className="hidden sm:inline">{room ? "Leave" : "Exit"}</span>
             </button>
           )}
         </div>

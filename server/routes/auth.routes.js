@@ -4,9 +4,12 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const {
   findByEmailOrUsername,
+  findByUsernameForOtherUser,
   findByEmail,
   findByIdSafe,
   createUser,
+  updateUsername,
+  deleteUser,
 } = require('../models/User');
 const verifyToken = require('../middleware/auth');
 
@@ -94,6 +97,39 @@ router.get('/me', verifyToken, async (req, res) => {
     const user = await findByIdSafe(req.user.id);
     if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
     res.json({ success: true, user });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.patch('/me', verifyToken, async (req, res) => {
+  try {
+    const username = typeof req.body.username === 'string' ? req.body.username.trim() : '';
+    if (username.length < 2 || username.length > 24) {
+      return res.status(400).json({ success: false, message: 'Username must be 2-24 characters.' });
+    }
+
+    const existingUser = await findByUsernameForOtherUser(username, req.user.id);
+    if (existingUser) {
+      return res.status(409).json({ success: false, message: 'That username is already taken.' });
+    }
+
+    const user = await updateUsername(req.user.id, username);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+    res.json({ success: true, user });
+  } catch (error) {
+    if (error.code === '23505') {
+      return res.status(409).json({ success: false, message: 'That username is already taken.' });
+    }
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.delete('/me', verifyToken, async (req, res) => {
+  try {
+    const deleted = await deleteUser(req.user.id);
+    if (!deleted) return res.status(404).json({ success: false, message: 'User not found.' });
+    res.json({ success: true });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

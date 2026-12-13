@@ -1,16 +1,17 @@
 # SimplyUno
 
-A real-time multiplayer Uno-style card game for the browser. Players sign in, create or join rooms, chat, customize their deck and avatar, and play live.
+A real-time multiplayer Uno-style card game for the browser. Players can join with a guest name or optionally create an account, then create or join rooms, chat, customize their deck and avatar, and play live.
 
 **Live:** https://simplyuno.me  |  **API:** https://api.simplyuno.me (`/healthz`)
 
 ## Features
 
-- Account sign-up and login (JWT auth)
+- Guest play with a per-tab session that survives refresh and clears on Leave or tab close
+- Optional account sign-up/login, username updates, and account deletion
 - Lobby with room creation and joining
 - Real-time gameplay and in-room chat over WebSockets
 - Custom avatars and deck colors
-- Game history and player stats
+- Game history and player stats; account deletion unlinks saved games without deleting match records
 
 ## Tech Stack
 

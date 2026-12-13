@@ -7,13 +7,33 @@ import GameBoard from "./components/GameBoard";
 import ChatBox from "./components/ChatBox";
 import ColorPickerModal from "./components/ColorPickerModal";
 import AvatarUploader from "./components/AvatarUploader";
-import { Play, User, Sparkles } from "lucide-react";
+import { Play, User } from "lucide-react";
 
 export default function App() {
-  const { user, loginAsGuest, updateUser } = useAuth();
+  const {
+    user,
+    loading,
+    login,
+    register,
+    loginAsGuest,
+    updateUser,
+    updateUsername,
+    deleteAccount,
+    logout,
+  } = useAuth();
   const { socket, isConnected, connInfo } = useSocket();
 
   const [guestName, setGuestName] = useState("");
+  const [accountMode, setAccountMode] = useState(null);
+  const [accountUsername, setAccountUsername] = useState("");
+  const [accountEmail, setAccountEmail] = useState("");
+  const [accountPassword, setAccountPassword] = useState("");
+  const [accountError, setAccountError] = useState("");
+  const [accountBusy, setAccountBusy] = useState(false);
+  const [editedUsername, setEditedUsername] = useState(null);
+  const [profileMessage, setProfileMessage] = useState("");
+  const [profileError, setProfileError] = useState("");
+  const [profileBusy, setProfileBusy] = useState(false);
   const [activeRoom, setActiveRoom] = useState(null);
   const [publicRooms, setPublicRooms] = useState([]);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -110,6 +130,59 @@ export default function App() {
     loginAsGuest(guestName.trim());
   };
 
+  const handleAccountSubmit = async (e) => {
+    e.preventDefault();
+    setAccountError("");
+    setAccountBusy(true);
+    try {
+      let accountUser;
+      if (accountMode === "register") {
+        accountUser = await register(accountUsername.trim(), accountEmail.trim(), accountPassword);
+      } else {
+        accountUser = await login(accountEmail.trim(), accountPassword);
+      }
+      setEditedUsername(accountUser.username);
+    } catch (error) {
+      setAccountError(error.response?.data?.message || "Could not complete the account request.");
+    } finally {
+      setAccountBusy(false);
+    }
+  };
+
+  const handleUsernameUpdate = async (e) => {
+    e.preventDefault();
+    setProfileMessage("");
+    setProfileError("");
+    setProfileBusy(true);
+    try {
+      const updatedUser = await updateUsername(editedUsername.trim());
+      setEditedUsername(updatedUser.username);
+      setProfileMessage("Username updated.");
+    } catch (error) {
+      setProfileError(error.response?.data?.message || "Could not update your username.");
+    } finally {
+      setProfileBusy(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    const confirmed = window.confirm(
+      "Delete your account? Completed games will remain in history, but will no longer be linked to your account."
+    );
+    if (!confirmed) return;
+
+    setProfileMessage("");
+    setProfileError("");
+    setProfileBusy(true);
+    try {
+      await deleteAccount();
+      setActiveRoom(null);
+    } catch (error) {
+      setProfileError(error.response?.data?.message || "Could not delete your account.");
+      setProfileBusy(false);
+    }
+  };
+
   // Room Actions
   const handleCreateRoom = ({ roomId, isPrivate, password, maxPlayers }) => {
     if (!socket) return;
@@ -177,10 +250,18 @@ export default function App() {
 
   const handleLeaveRoom = () => {
     setActiveRoom(null);
-    window.location.reload();
+    logout();
   };
 
   // 1. Guest Entry Screen (If no user set)
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center">
+        <p className="text-sm text-slate-400">Loading your session...</p>
+      </div>
+    );
+  }
+
   if (!user) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-4">
@@ -228,6 +309,94 @@ export default function App() {
               <Play className="w-4 h-4 fill-current" />
             </button>
           </form>
+
+          <div className="border-t border-slate-800 pt-5 space-y-3">
+            {!accountMode ? (
+              <>
+                <p className="text-xs text-slate-400">Accounts are optional.</p>
+                <div className="flex justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMode("login");
+                      setAccountError("");
+                    }}
+                    className="text-sm font-bold text-indigo-300 hover:text-white"
+                  >
+                    Log in
+                  </button>
+                  <span className="text-slate-600">|</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMode("register");
+                      setAccountError("");
+                    }}
+                    className="text-sm font-bold text-indigo-300 hover:text-white"
+                  >
+                    Create an account
+                  </button>
+                </div>
+              </>
+            ) : (
+              <form onSubmit={handleAccountSubmit} className="space-y-3 text-left">
+                <h2 className="text-sm font-bold text-white text-center">
+                  {accountMode === "register" ? "Optional account registration" : "Log in"}
+                </h2>
+                {accountMode === "register" && (
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={24}
+                    value={accountUsername}
+                    onChange={(e) => setAccountUsername(e.target.value)}
+                    placeholder="Username"
+                    autoComplete="username"
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-indigo-500"
+                  />
+                )}
+                <input
+                  type="email"
+                  required
+                  value={accountEmail}
+                  onChange={(e) => setAccountEmail(e.target.value)}
+                  placeholder="Email"
+                  autoComplete="email"
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-indigo-500"
+                />
+                <input
+                  type="password"
+                  required
+                  value={accountPassword}
+                  onChange={(e) => setAccountPassword(e.target.value)}
+                  placeholder="Password"
+                  autoComplete={accountMode === "register" ? "new-password" : "current-password"}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-indigo-500"
+                />
+                {accountError && (
+                  <p role="alert" className="text-xs text-rose-300">{accountError}</p>
+                )}
+                <button
+                  type="submit"
+                  disabled={accountBusy}
+                  className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold rounded-xl"
+                >
+                  {accountBusy ? "Please wait..." : accountMode === "register" ? "Create account" : "Log in"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccountMode(null);
+                    setAccountError("");
+                  }}
+                  className="w-full text-xs text-slate-400 hover:text-white"
+                >
+                  Back to guest play
+                </button>
+              </form>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -249,18 +418,59 @@ export default function App() {
           /* Lobby View */
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row items-center justify-between bg-slate-900 border border-slate-800 p-4 rounded-2xl gap-4">
-              <AvatarUploader
-                userId={user._id}
-                currentAvatarUrl={user.avatarUrl}
-                onAvatarUpdated={(newUrl) => updateUser({ avatarUrl: newUrl })}
-              />
+              {!user.isGuest && (
+                <AvatarUploader
+                  userId={user._id}
+                  currentAvatarUrl={user.avatarUrl}
+                  onAvatarUpdated={(newUrl) => updateUser({ avatarUrl: newUrl })}
+                />
+              )}
               <div className="text-center sm:text-left">
                 <h3 className="text-lg font-bold text-white">
                   {user.username}
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Custom Cloudinary avatar uploaded directly to Object Storage.
+                  {user.isGuest
+                    ? "Guest name is saved for this browser tab."
+                    : "Manage your optional account and saved match identity."}
                 </p>
+                {!user.isGuest && (
+                  <div className="mt-4 space-y-3">
+                    <form onSubmit={handleUsernameUpdate} className="flex flex-wrap gap-2">
+                      <input
+                        type="text"
+                        required
+                        minLength={2}
+                        maxLength={24}
+                        value={editedUsername ?? user.username}
+                        onChange={(e) => setEditedUsername(e.target.value)}
+                        aria-label="New username"
+                        className="min-w-0 flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500"
+                      />
+                      <button
+                        type="submit"
+                        disabled={profileBusy}
+                        className="px-3 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold rounded-lg"
+                      >
+                        Update username
+                      </button>
+                    </form>
+                    <button
+                      type="button"
+                      onClick={handleDeleteAccount}
+                      disabled={profileBusy}
+                      className="px-3 py-2 bg-rose-700/80 hover:bg-rose-600 disabled:opacity-50 text-white text-xs font-bold rounded-lg"
+                    >
+                      Delete account
+                    </button>
+                    {profileMessage && (
+                      <p role="status" className="text-xs text-emerald-300">{profileMessage}</p>
+                    )}
+                    {profileError && (
+                      <p role="alert" className="text-xs text-rose-300">{profileError}</p>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 

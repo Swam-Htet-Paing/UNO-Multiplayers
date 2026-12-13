@@ -11,7 +11,7 @@ const api = axios.create({
 // Request Interceptor: Automatically attach JWT token if present
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('uno_token');
+    const token = sessionStorage.getItem('uno_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -26,7 +26,7 @@ api.interceptors.response.use(
   (error) => {
     if (error.response && error.response.status === 401) {
       // Clear token if unauthorized / expired
-      localStorage.removeItem('uno_token');
+      sessionStorage.removeItem('uno_token');
     }
     return Promise.reject(error);
   }
