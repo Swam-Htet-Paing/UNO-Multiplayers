@@ -418,24 +418,23 @@ export default function App() {
           /* Lobby View */
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row items-center justify-between bg-slate-900 border border-slate-800 p-4 rounded-2xl gap-4">
-              {!user.isGuest && (
-                <AvatarUploader
-                  userId={user._id}
-                  currentAvatarUrl={user.avatarUrl}
-                  onAvatarUpdated={(newUrl) => updateUser({ avatarUrl: newUrl })}
-                />
-              )}
+              <AvatarUploader
+                userId={user._id}
+                currentAvatarUrl={user.avatarUrl}
+                onAvatarUpdated={(newUrl) => updateUser({ avatarUrl: newUrl })}
+              />
               <div className="text-center sm:text-left">
-                <h3 className="text-lg font-bold text-white">
-                  {user.username}
-                </h3>
+                <h3 className="text-lg font-bold text-white">{user.username}</h3>
                 <p className="text-xs text-slate-400">
                   {user.isGuest
-                    ? "Guest name is saved for this browser tab."
-                    : "Manage your optional account and saved match identity."}
+                    ? "Guest profile is saved for this tab. Optional accounts enable PostgreSQL profile Update/Delete."
+                    : "Account profile and saved game identity."}
                 </p>
                 {!user.isGuest && (
                   <div className="mt-4 space-y-3">
+                    <p className="text-xs font-bold uppercase tracking-wide text-indigo-300">
+                      PostgreSQL account actions
+                    </p>
                     <form onSubmit={handleUsernameUpdate} className="flex flex-wrap gap-2">
                       <input
                         type="text"

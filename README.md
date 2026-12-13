@@ -56,9 +56,11 @@ PORT=
 DATABASE_URL=
 JWT_SECRET=
 SUPABASE_URL=
-SUPABASE_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
 CLIENT_ORIGIN=
 ```
+
+`SUPABASE_KEY` is also accepted as a legacy alias. Keep the service-role key server-side only; never use it as a `VITE_` client variable.
 
 The client reads the API URL from `client/src/config.js`.
 
