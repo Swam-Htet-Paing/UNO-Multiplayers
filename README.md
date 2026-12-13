@@ -62,6 +62,14 @@ CLIENT_ORIGIN=
 
 The client reads the API URL from `client/src/config.js`.
 
+Initialize the PostgreSQL tables once after configuring `server/.env`:
+
+```bash
+cd server && npm run db:migrate
+```
+
+The migration command reports the database and schema it targets. It creates any missing application tables and leaves existing rows intact.
+
 ## Deployment
 
 The server ships as a Docker image (see `Dockerfile`) and sits behind Cloudflare. Health check: `GET /healthz` returns `{"status":"ok","database":"connected"}`.
