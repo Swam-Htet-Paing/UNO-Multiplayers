@@ -3,11 +3,10 @@ const http = require('http'); // Import Node HTTP module for binding Express and
 const { Server } = require('socket.io'); // Import Socket.IO Server class
 const cors = require('cors'); // Import CORS middleware for cross-origin requests
 const dotenv = require('dotenv'); // Import dotenv to load environment variables
-const { pool, connectDB } = require('./config/db');
 
 dotenv.config(); // Load variables from .env into process.env
 
-const { connectDB } = require('./config/db'); // Import database connection helper
+const { pool, connectDB } = require('./config/db');
 const registerGameEngine = require('./sockets/gameEngine'); // Import real-time UNO game socket handler
 
 const authRoutes = require('./routes/auth.routes'); // Import authentication route handlers

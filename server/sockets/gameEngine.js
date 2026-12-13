@@ -146,22 +146,41 @@ module.exports = (io) => {
         io.to(roomId).emit('game_over', { winner: player });
 
         const numericWinnerId = Number(player.userId);
-        if (player.userId && !String(player.userId).startsWith('guest_') && Number.isInteger(numericWinnerId) && numericWinnerId > 0) {
-          recordWin(numericWinnerId).catch(() => {});
-          createGameHistory({
-            roomId,
-            winnerId: numericWinnerId,
-            players: room.players.map((p, idx) => {
-              const numId = Number(p.userId);
-              return {
-                userId: p.userId && !String(p.userId).startsWith('guest_') && Number.isInteger(numId) ? numId : null,
-                username: p.username,
-                rank: p.socketId === socket.id ? 1 : idx + 2,
-                cardsRemaining: p.hand.length,
-              };
-            }),
-          }).catch(() => {});
+        const winnerId =
+          player.userId &&
+          !String(player.userId).startsWith('guest_') &&
+          Number.isInteger(numericWinnerId) &&
+          numericWinnerId > 0
+            ? numericWinnerId
+            : null;
+
+        if (winnerId !== null) {
+          recordWin(winnerId).catch((err) => {
+            console.error(`Failed to update winner stats for room ${roomId}:`, err);
+          });
         }
+
+        createGameHistory({
+          roomId,
+          winnerId,
+          players: room.players.map((p, idx) => {
+            const numId = Number(p.userId);
+            return {
+              userId:
+                p.userId &&
+                !String(p.userId).startsWith('guest_') &&
+                Number.isInteger(numId) &&
+                numId > 0
+                  ? numId
+                  : null,
+              username: p.username,
+              rank: p.socketId === socket.id ? 1 : idx + 2,
+              cardsRemaining: p.hand.length,
+            };
+          }),
+        }).catch((err) => {
+          console.error(`Failed to save game history for room ${roomId}:`, err);
+        });
         return;
       }
 
