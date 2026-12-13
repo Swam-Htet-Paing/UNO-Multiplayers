@@ -1,1 +1,71 @@
-# UNO-Multiplayers
+# SimplyUno
+
+A real-time multiplayer Uno-style card game for the browser. Players sign in, create or join rooms, chat, customize their deck and avatar, and play live.
+
+**Live:** https://simplyuno.me  |  **API:** https://api.simplyuno.me (`/healthz`)
+
+## Features
+
+- Account sign-up and login (JWT auth)
+- Lobby with room creation and joining
+- Real-time gameplay and in-room chat over WebSockets
+- Custom avatars and deck colors
+- Game history and player stats
+
+## Tech Stack
+
+| Layer    | Tools                                  |
+|----------|----------------------------------------|
+| Client   | React, Vite                            |
+| Server   | Node.js, Express, Socket.IO            |
+| Database | PostgreSQL (hosted)                    |
+| Storage  | Supabase (avatar uploads)              |
+| Hosting  | Docker, Cloudflare proxy + custom domain |
+
+## Project Structure
+
+```
+client/   React app (components, auth/socket context, API services)
+server/   Express API, Socket.IO game engine and chat, models, routes
+Dockerfile
+```
+
+## Getting Started
+
+**Prerequisites:** Node.js 18+, a database, and a Supabase project.
+
+```bash
+# 1. Install dependencies
+cd server && npm install
+cd ../client && npm install
+
+# 2. Configure environment (see below)
+
+# 3. Run both in separate terminals
+cd server && npm start
+cd client && npm run dev
+```
+
+### Environment Variables
+
+Create `server/.env` (never commit it):
+
+```
+PORT=
+DATABASE_URL=
+JWT_SECRET=
+SUPABASE_URL=
+SUPABASE_KEY=
+CLIENT_ORIGIN=
+```
+
+The client reads the API URL from `client/src/config.js`.
+
+## Deployment
+
+The server ships as a Docker image (see `Dockerfile`) and sits behind Cloudflare. Health check: `GET /healthz` returns `{"status":"ok","database":"connected"}`.
+
+## Security Notes
+
+- Secrets live in environment variables only, never in the repo or git history.
+- The origin server is proxied through Cloudflare.
