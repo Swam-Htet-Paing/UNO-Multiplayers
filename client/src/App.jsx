@@ -279,7 +279,7 @@ export default function App() {
               UNO CLOUD ARENA
             </h1>
             <p className="text-xs text-slate-400 mt-1">
-              Drop Cards. Break Friendships. Play Live.
+              I want to go home.
             </p>
           </div>
 
